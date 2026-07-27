@@ -14,10 +14,10 @@ if bdIsLoaded(modelName), close_system(modelName, 0); end
 new_system(modelName); open_system(modelName);
 
 %% 1. Dati F16 e Parametri Modello
-dataFile = '/Users/leonardoleggeri/Desktop/PROGETTI/Automazione/AutomationF16/Code/Studio_MIMO/F16MIMO/Dati_Mat/Dati_da_usare.mat';
-load(dataFile, 'sys_long');
-n_stati = size(sys_long.A, 1);
-n_ingressi = size(sys_long.B, 2);
+dataFile = fullfile(pwd, '../Dati_Mat/Dati_da_usare.mat');
+load(dataFile, 'A_long', 'B_ctrl', 'sys_long');
+n_stati = size(A_long, 1);
+n_ingressi = size(B_ctrl, 2);
 
 set_param(modelName, 'StopTime', '3');
 set_param(modelName, 'Solver', 'VariableStepAuto');
@@ -45,16 +45,14 @@ end
 % Rumore ad Alta Frequenza (Vibrazione 22 Hz)
 add_block('simulink/Sources/Sine Wave', [modelName '/Rumore (22 Hz)'], 'Position', [150, 250, 180, 280]);
 % Impostiamo un'ampiezza di rumore customizzata vettoriale per i 4 stati (Theta, q, U, W)
-set_param([modelName '/Rumore (22 Hz)'], 'Frequency', '2*pi*22', 'Amplitude', '[0.02 0.05 2 2]');
+set_param([modelName '/Rumore (22 Hz)'], 'Frequency', '2*pi*22', 'Amplitude', '[2.5 2.5 50 130]');
 
 %% 3. Dinamica Vera dell'Aereo F16 (MIMO)
-A_str = mat2str(sys_long.A);
-B_str = mat2str(sys_long.B);
-C_str = mat2str(eye(n_stati));
-D_str = mat2str(zeros(n_stati, n_ingressi));
+C_long = eye(n_stati);
+D_long = zeros(n_stati, n_ingressi);
 
 add_block('simulink/Continuous/State-Space', [modelName '/Dinamica F16 (4 Stati)'], 'Position', [150, 130, 250, 170]);
-set_param([modelName '/Dinamica F16 (4 Stati)'], 'A', A_str, 'B', B_str, 'C', C_str, 'D', D_str);
+set_param([modelName '/Dinamica F16 (4 Stati)'], 'A', 'A_long', 'B', 'B_ctrl', 'C', 'C_long', 'D', 'D_long');
 add_line(modelName, 'Mux_Ingressi/1', 'Dinamica F16 (4 Stati)/1', 'autorouting', 'on');
 
 % Sommatore Rumore
@@ -66,20 +64,20 @@ add_line(modelName, 'Rumore (22 Hz)/1', 'Somma Rumore/2', 'autorouting', 'on');
 fs_camp = 10; f_nyquist = fs_camp / 2;
 
 % Generazione state-space per filtro di Ordine 2 applicato a 4 canali
-[b2, a2] = besself(2, 2*pi*f_nyquist);
-sys_b2 = tf(b2, a2); sys_b2_mimo = append(sys_b2, sys_b2, sys_b2, sys_b2);
+sys_b2 = crea_filtro_bessel(2, f_nyquist);
+sys_b2_mimo = append(sys_b2, sys_b2, sys_b2, sys_b2);
 [Ab2, Bb2, Cb2, Db2] = ssdata(sys_b2_mimo);
 
 add_block('simulink/Continuous/State-Space', [modelName '/Bessel Ordine 2'], 'Position', [400, 190, 500, 230]);
-set_param([modelName '/Bessel Ordine 2'], 'A', mat2str(Ab2), 'B', mat2str(Bb2), 'C', mat2str(Cb2), 'D', mat2str(Db2));
+set_param([modelName '/Bessel Ordine 2'], 'A', 'Ab2', 'B', 'Bb2', 'C', 'Cb2', 'D', 'Db2');
 
 % Generazione state-space per filtro di Ordine 4 applicato a 4 canali
-[b4, a4] = besself(4, 2*pi*f_nyquist);
-sys_b4 = tf(b4, a4); sys_b4_mimo = append(sys_b4, sys_b4, sys_b4, sys_b4);
+sys_b4 = crea_filtro_bessel(4, f_nyquist);
+sys_b4_mimo = append(sys_b4, sys_b4, sys_b4, sys_b4);
 [Ab4, Bb4, Cb4, Db4] = ssdata(sys_b4_mimo);
 
 add_block('simulink/Continuous/State-Space', [modelName '/Bessel Ordine 4'], 'Position', [400, 280, 500, 320]);
-set_param([modelName '/Bessel Ordine 4'], 'A', mat2str(Ab4), 'B', mat2str(Bb4), 'C', mat2str(Cb4), 'D', mat2str(Db4));
+set_param([modelName '/Bessel Ordine 4'], 'A', 'Ab4', 'B', 'Bb4', 'C', 'Cb4', 'D', 'Db4');
 
 % Cablaggio ingressi dei filtri
 add_line(modelName, 'Somma Rumore/1', 'Bessel Ordine 2/1', 'autorouting', 'on');
@@ -149,49 +147,5 @@ end
 save_system(modelName);
 fprintf('\nModello Simulink "%s.slx" generato con successo.\n', modelName);
 
-%% 7. Auto-Simulazione e Plottaggio dei Risultati in MATLAB
-fprintf('Avvio simulazione automatica del modello Simulink...\n');
-simOut = sim(modelName);
-
-fprintf('Generazione dei plot direttamente in MATLAB...\n');
-figure('Name', 'Risultati Simulink (Bessel Multiplo)', 'NumberTitle', 'off', 'Position', [50, 50, 1400, 800]);
-titoli_grafici = {
-    'Simulink: Posizione di Beccheggio (\theta)', 
-    'Simulink: Rateo di Beccheggio (q)', 
-    'Simulink: Velocità Longitudinale (U)', 
-    'Simulink: Velocità Verticale (W)'
-};
-
-for i = 1:4
-    subplot(2, 2, i);
-    
-    % Estraiamo la timeseries dal risultato di simulazione
-    varName = ['sim_out_stato_' num2str(i)];
-    ts = simOut.get(varName);
-    
-    tempo = ts.Time;
-    dati = ts.Data; % Matrice con 4 colonne (Reale, Senza Filtro, Bessel 2, Bessel 4)
-    
-    % Reale F16
-    plot(tempo, dati(:, 1), 'k--', 'LineWidth', 1.5); hold on;
-    % ADC Senza Filtro
-    plot(tempo, dati(:, 2), 'r', 'LineWidth', 1.5);
-    % ADC Bessel Ordine 2
-    plot(tempo, dati(:, 3), 'Color', [1 0.5 0], 'LineWidth', 2); % Arancione
-    % ADC Bessel Ordine 4
-    plot(tempo, dati(:, 4), 'b', 'LineWidth', 2); % Blu
-    
-    title(titoli_grafici{i}, 'FontSize', 12);
-    xlabel('Tempo (s)');
-    ylabel(nomi_stati{i});
-    xlim([0 2.5]);
-    grid on;
-    
-    if i == 1
-        legend('Reale F16 (Senza rumore)', 'Aliasing grave (ADC diretto)', ...
-               'Campionamento Bessel (Ordine 2)', 'Campionamento Bessel (Ordine 4)', ...
-               'Location', 'best');
-    end
-end
-
-fprintf('I grafici sono pronti! Puoi visualizzarli senza dover aprire lo Scope di Simulink.\n\n');
+% La simulazione e il plottaggio dei risultati sono stati estratti e inseriti
+% nello script dedicato: valida_risultati_simulink.m

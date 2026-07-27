@@ -4,7 +4,6 @@
 % "plot_analisi_bessel_dashboard.m" in modo da poter essere portata in giro
 % e riutilizzata in qualsiasi altro progetto.
 
-clc; clear; close all;
 
 % Aggiunta percorsi relativi alle dipendenze spostate
 addpath(fullfile(pwd, '../../funzioni_mpc'));

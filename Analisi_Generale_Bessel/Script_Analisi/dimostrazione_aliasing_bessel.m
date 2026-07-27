@@ -3,7 +3,7 @@
 % ne estrae direttamente le variabili di stato e simula l'acquisizione digitale.
 % L'esecuzione è modularizzata in step chiari e sequenziali tramite funzioni.
 
-clc; clear; close all;
+
 
 % Aggiunta percorsi relativi alle dipendenze spostate
 addpath(fullfile(pwd, '../../funzioni_mpc'));
@@ -36,17 +36,19 @@ step6_zoom_campionamento(t_continuo, y_continuo, y_bessel_continuo, t_camp, y_ca
 
 function [sys_stati, n_stati, n_ingressi] = step1_carica_modello()
     % Carica il modello MIMO sys_long e imposta C=I per esportare gli stati
-    dataFile = '/Users/leonardoleggeri/Desktop/PROGETTI/Automazione/AutomationF16/Code/Studio_MIMO/F16MIMO/Dati_Mat/Dati_da_usare.mat';
+    dataFile = fullfile(pwd, '../Dati_Mat/Dati_da_usare.mat');
     fprintf('[STEP 1] Caricamento modello sys_long da: %s\n', dataFile);
     
-    data = load(dataFile, 'sys_long');
+    data = load(dataFile, 'A_long', 'B_ctrl', 'sys_long');
+    A_long = data.A_long;
+    B_ctrl = data.B_ctrl;
     sys_long = data.sys_long;
     
-    n_stati = size(sys_long.A, 1);
-    n_ingressi = size(sys_long.B, 2);
+    n_stati = size(A_long, 1);
+    n_ingressi = size(B_ctrl, 2);
     
     % Trasformiamo le uscite in modo che corrispondano perfettamente agli stati fisici
-    sys_stati = ss(sys_long.A, sys_long.B, eye(n_stati), zeros(n_stati, n_ingressi));
+    sys_stati = ss(A_long, B_ctrl, eye(n_stati), zeros(n_stati, n_ingressi));
     sys_stati.StateName = sys_long.StateName;
     sys_stati.OutputName = sys_long.StateName;
 end
