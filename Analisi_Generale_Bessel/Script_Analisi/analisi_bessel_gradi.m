@@ -15,9 +15,9 @@ fprintf('========================================================\n\n');
 
 %% =================== PARAMETRI UTENTE ===================
 % Modifica liberamente questi valori per analizzare altri scenari o progetti!
-fs_camp = 40;            % Frequenza di campionamento dell'ADC (Hz)
+fs_camp = 10;            % Frequenza di campionamento dell'ADC (Hz)
 f_disturbo = 32;         % Frequenza del disturbo da eliminare (Stopband, fs) (Hz)
-A_min_target = 10;       % Attenuazione minima desiderata sul disturbo (dB)
+A_min_target = 50;       % Attenuazione minima desiderata sul disturbo (dB)
 ordini_da_testare = 1:5; % Gradi del filtro da analizzare
 
 %% =================== LOGICA DI CALCOLO ===================

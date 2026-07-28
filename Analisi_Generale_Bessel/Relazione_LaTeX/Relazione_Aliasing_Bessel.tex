@@ -1,0 +1,74 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[italian]{babel}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{geometry}
+\usepackage{hyperref}
+\geometry{a4paper, margin=2.5cm}
+
+\title{\textbf{Progetto: Analisi dell'Aliasing e Progettazione di Filtri di Bessel per il Modello Longitudinale dell'F-16}}
+\author{Leonardo Leggeri}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Questo documento illustra l'analisi dell'effetto di aliasing nei sistemi di controllo di volo digitali, focalizzandosi sul modello dinamico longitudinale MIMO di un caccia F-16. È presentata la progettazione e l'implementazione di filtri anti-aliasing hardware basati sulla topologia di Bessel, analizzandone l'impatto e il compromesso essenziale tra l'abbattimento del rumore ad alta frequenza e l'inevitabile ritardo di gruppo (Group Delay) introdotto. L'architettura software è stata sviluppata in ambiente MATLAB e Simulink seguendo un approccio altamente modulare.
+\end{abstract}
+
+\section{Introduzione}
+Nei moderni sistemi avionici fly-by-wire, i segnali continui letti dai sensori di bordo devono essere convertiti in segnali discreti tramite convertitori Analogico-Digitali (ADC). Tuttavia, se i sensori rilevano vibrazioni strutturali o disturbi a frequenze superiori a quelle di campionamento (secondo il teorema di Nyquist-Shannon), si genera il fenomeno dell'\textit{aliasing}. Tali componenti ad alta frequenza si ripiegano nella banda passante del controllore sotto forma di finte oscillazioni a bassa frequenza, rendendo le variabili di stato inaffidabili.
+
+In questo studio, si è isolata la dinamica longitudinale a quattro stati dell'F-16: posizione di beccheggio ($\theta$), rateo di beccheggio ($q$), velocità longitudinale ($U$) e velocità verticale ($W$). È stato iniettato un rumore simulato pari al $20\%$ della dinamica massima di volo per evidenziare il potenziale catastrofico dell'aliasing.
+
+\section{Implementazione e Architettura Software}
+Il progetto è stato costruito per garantire portabilità e modularità. La logica di generazione del modello e la simulazione sono state rigorosamente separate:
+\begin{itemize}
+    \item \textbf{Generazione del Modello:} Uno script automatizzato modella via codice (\textit{Simulink-as-code}) l'architettura a blocchi per la dinamica MIMO dell'aereo, il campionamento ZOH, e l'iniezione dei disturbi.
+    \item \textbf{Validazione Disaccoppiata:} Uno script esecutivo carica i dati reali isolando l'ambiente da influenze esterne, richiama in modo centralizzato la funzione matematica \texttt{crea\_filtro\_bessel.m} per allocare le matrici spazio di stato e simula il file \texttt{.slx}.
+\end{itemize}
+
+% SPAZIO PER IMMAGINE: DIAGRAMMA SIMULINK
+\begin{figure}[H]
+    \centering
+     \includegraphics[width=\textwidth]{immagini/Simulink.png}
+    
+
+    
+    \caption{Architettura a blocchi Simulink generata automaticamente per il confronto multivariabile.}
+    \label{fig:simulink_arch}
+\end{figure}
+
+\section{Il Filtro di Bessel e l'Analisi del Ritardo di Gruppo}
+Per ovviare all'aliasing si è reso necessario l'utilizzo di un filtro passa-basso. A differenza dei classici filtri Butterworth, il \textbf{filtro di Bessel} è stato scelto specificamente per la sua risposta in fase strettamente lineare, da cui deriva la proprietà fondamentale del \textit{ritardo di gruppo costante}. Questa peculiarità garantisce che tutte le frequenze contenute nel segnale utile subiscano il medesimo ritardo temporale, evitando fastidiose distorsioni della forma d'onda (come i fenomeni di \textit{ringing} e \textit{overshoot}), fatali per i sistemi di attuazione aerospaziali.
+
+% SPAZIO PER IMMAGINE: DASHBOARD BODE/RITARDO
+\begin{figure}[H]
+    \centering
+     \includegraphics[width=0.8\textwidth]{immagini/dashboard.png}
+    
+    \caption{Dashboard di analisi: attenuazione, risposta in fase e ritardo di gruppo in funzione dell'ordine del filtro.}
+    \label{fig:bode_dashboard}
+\end{figure}
+
+Come si evince dall'analisi frequenziale, all'aumentare dell'ordine del filtro corrisponde una maggiore efficacia nell'attenuazione del rumore in \textit{stopband}, a scapito però di un incremento del ritardo temporale fisiologico subito dalla misurazione.
+
+\section{Risultati e Simulazione}
+I grafici di simulazione confermano il trade-off teorico. La traiettoria non filtrata risulta gravemente distorta per colpa del sottocampionamento del rumore (aliasing). L'inserimento dei filtri di Bessel (valutati per i gradi 2 e 4) purifica il segnale campionato facendogli ricalcare la traiettoria nominale. Tuttavia, il filtro di grado 4 mostra visivamente l'effetto del suo maggior \textit{group delay}, restituendo il segnale netto, ma sfasato nel tempo rispetto all'evoluzione ideale del velivolo.
+
+% SPAZIO PER IMMAGINE: PLOT FINALI TEMPORALI
+\begin{figure}[H]
+    \centering
+     \includegraphics[width=\textwidth]{immagini/Traiettorie.png}
+    \caption{Confronto temporale dell'impatto dell'aliasing e dell'effetto protettivo, ma ritardante, del filtro di Bessel sulle quattro variabili di stato dell'F-16.}
+    \label{fig:risultati_simulazione}
+\end{figure}
+
+\section{Conclusioni}
+La suite di script sviluppata si pone come uno strumento analitico robusto per l'ingegneria del controllo. Permette di calibrare chirurgicamente il compromesso tra la reiezione del rumore vibrazionale e il ritardo di reazione indotto nel loop di controllo, un passo indispensabile per la progettazione e taratura di controllori multivariabili complessi quali MPC, LQR o $H_\infty$.
+
+\end{document}
